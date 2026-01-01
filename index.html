@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Anvi Bird 2026</title>
+    <style>
+        body { text-align: center; font-family: 'Verdana', sans-serif; background: #ff9933; margin: 0; overflow: hidden; }
+        #game-container { position: relative; width: 400px; margin: 10px auto; }
+        canvas { border: 8px solid #fff; background: #87CEEB; display: block; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.3); }
+
+        .ui-layer { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 25px; border-radius: 20px; border: 5px solid #ff9933; width: 320px; z-index: 20; }
+        button { width: 100%; margin: 8px 0; padding: 12px; font-weight: bold; cursor: pointer; border-radius: 50px; border: none; font-size: 16px; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        
+        .btn-easy { background: #4CAF50; color: white; }
+        .btn-normal { background: #FFC107; color: black; }
+        .btn-hard { background: #d32f2f; color: white; }
+        .btn-shop { background: #000080; color: white; }
+        .hidden { display: none; }
+        
+        #hud { position: absolute; top: 15px; left: 15px; text-align: left; background: rgba(255, 255, 255, 0.9); padding: 5px 15px; border-radius: 20px; border: 2px solid #ff9933; z-index: 10; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud" class="hidden">
+        <div style="font-size: 11px; color: #555;" id="hudName">Player</div>
+        <div style="font-weight: bold; color: #b71c1c;">🪙 (A): <span id="hudCoins">0</span></div>
+    </div>
+
+    <div id="popup-msg" class="ui-layer hidden">
+        <h3 id="popTitle">Title</h3>
+        <p id="popBody">Body</p>
+        <button onclick="document.getElementById('popup-msg').classList.add('hidden')" style="background:#333; color:white;">OK</button>
+    </div>
+
+    <div id="name-screen" class="ui-layer">
+        <h2 style="color: #d32f2f;">Namaste! 🙏</h2>
+        <input type="text" id="userName" placeholder="Apka Naam?" style="width:80%; padding:10px; margin-bottom:10px; border-radius: 5px; border:1px solid #ccc;">
+        <button onclick="saveName()" class="btn-easy">CHALO! (Start)</button>
+    </div>
+
+    <div id="menu" class="ui-layer hidden">
+        <h2 style="color: #d32f2f; margin:0;">✨ 2026 ✨</h2>
+        <p>Total (A) Coins: <b id="menuCoins">0</b></p>
+        <button class="btn-easy" onclick="startGame(2)">EASY</button>
+        <button class="btn-normal" onclick="startGame(4)">NORMAL</button>
+        <button class="btn-hard" onclick="startGame(6)">🔥 HARD 🔥</button>
+        <button class="btn-shop" onclick="toggleShop()">👗 BAZAAR (Shop)</button>
+    </div>
+
+    <div id="shop" class="ui-layer hidden">
+        <h3 style="color:#000080;">Bazaar</h3>
+        <div style="background:#f9f9f9; padding:10px; border-radius:10px; margin-bottom:10px;">
+            <span>🦚 Royal Peacock</span>
+            <button id="pBtn" onclick="selectSkin('Peacock')">EQUIP</button>
+        </div>
+        <div style="background:#f9f9f9; padding:10px; border-radius:10px;">
+            <span>👧 Cute Girl (51 A)</span>
+            <button id="gBtn" onclick="buyOrEquipGirl()">BUY</button>
+        </div>
+        <button onclick="toggleShop()" style="background:#555; color:white; margin-top:15px;">Vapas (Back)</button>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="550"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let coins = parseInt(localStorage.getItem("anviCoins")) || 0;
+let hasGirl = localStorage.getItem("hasGirl") === "true";
+let selectedSkin = localStorage.getItem("selectedSkin") || "Peacock";
+let playerName = "";
+let gameState = "NAME";
+let frame = 0;
+let gameSpeed = 2;
+
+let player = { x: 50, y: 150, gravity: 0.5, lift: -8, velocity: 0 };
+let obstacles = [];
+let coinObjects = [];
+
+function saveName() {
+    let n = document.getElementById("userName").value;
+    playerName = n ? n : "Anvi";
+    showMenu();
+}
+
+function showMenu() {
+    gameState = "MENU";
+    document.querySelectorAll(".ui-layer").forEach(el => el.classList.add("hidden"));
+    document.getElementById("menu").classList.remove("hidden");
+    document.getElementById("hud").classList.add("hidden");
+    updateUI();
+}
+
+function updateUI() {
+    document.getElementById("menuCoins").innerText = coins;
+    document.getElementById("hudCoins").innerText = coins;
+    document.getElementById("hudName").innerText = playerName;
+    
+    // Shop Buttons Logic
+    let gBtn = document.getElementById("gBtn");
+    let pBtn = document.getElementById("pBtn");
+
+    pBtn.innerText = selectedSkin === "Peacock" ? "EQUIPPED ✅" : "EQUIP";
+    pBtn.style.background = selectedSkin === "Peacock" ? "#ccc" : "#000080";
+    pBtn.style.color = "white";
+
+    if(hasGirl) {
+        gBtn.innerText = selectedSkin === "Girl" ? "EQUIPPED ✅" : "EQUIP";
+        gBtn.style.background = selectedSkin === "Girl" ? "#ccc" : "#000080";
+        gBtn.style.color = "white";
+    } else {
+        gBtn.innerText = "BUY (51 A)";
+        gBtn.style.background = "#138808";
+        gBtn.style.color = "white";
+    }
+}
+
+function buyOrEquipGirl() {
+    if(hasGirl) {
+        selectedSkin = "Girl";
+        localStorage.setItem("selectedSkin", "Girl");
+    } else {
+        if(coins >= 51) {
+            coins -= 51;
+            hasGirl = true;
+            localStorage.setItem("anviCoins", coins);
+            localStorage.setItem("hasGirl", "true");
+            showPopup("Badhai Ho! 🎉", "You bought the Cute Girl with the Pink Dress!");
+        } else {
+            showPopup("No Coins! ❌", "You need 51 (A) coins for this skin.");
+        }
+    }
+    updateUI();
+}
+
+function selectSkin(s) {
+    selectedSkin = s;
+    localStorage.setItem("selectedSkin", s);
+    updateUI();
+}
+
+function showPopup(t, b) {
+    document.getElementById("popTitle").innerText = t;
+    document.getElementById("popBody").innerText = b;
+    document.getElementById("popup-msg").classList.remove("hidden");
+}
+
+function toggleShop() {
+    document.getElementById("menu").classList.toggle("hidden");
+    document.getElementById("shop").classList.toggle("hidden");
+}
+
+function startGame(speed) {
+    gameSpeed = speed;
+    gameState = "PLAYING";
+    document.getElementById("menu").classList.add("hidden");
+    document.getElementById("hud").classList.remove("hidden");
+    player.y = 150; player.velocity = 0;
+    obstacles = []; coinObjects = []; frame = 0;
+}
+
+function drawPlayer(x, y) {
+    ctx.textAlign = "center";
+    if (selectedSkin === "Peacock") {
+        ctx.font = "45px serif";
+        ctx.fillText("🦚", x + 20, y + 35);
+    } else {
+        // Ponytails (simple circles)
+        ctx.fillStyle = "black";
+        ctx.beginPath(); ctx.arc(x+8, y+15, 6, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(x+32, y+15, 6, 0, 7); ctx.fill();
+        // Pink Dress
+        ctx.fillStyle = "#FF69B4";
+        ctx.fillRect(x+8, y+30, 24, 15);
+        // Face
+        ctx.font = "35px serif";
+        ctx.fillText("👧", x + 20, y + 35);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Taj Mahal Background
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    ctx.beginPath(); ctx.arc(200, 520, 80, Math.PI, 0); ctx.fill();
+    ctx.fillRect(190, 400, 20, 50); // Small dome top
+
+    if (gameState === "PLAYING") {
+        drawPlayer(player.x, player.y);
+
+        if (frame % 90 === 0) {
+            let h = Math.random() * 200 + 50;
+            obstacles.push({ x: 400, w: 60, top: h, gap: 150 });
+            coinObjects.push({ x: 430, y: h + 75, collected: false });
+        }
+
+        obstacles.forEach(o => {
+            o.x -= gameSpeed;
+            ctx.fillStyle = "#8B4513";
+            ctx.fillRect(o.x, 0, o.w, o.top);
+            ctx.fillRect(o.x, o.top + o.gap, o.w, canvas.height);
+            // Marigolds
+            ctx.fillStyle = "#FFD700";
+            for(let i=0; i<o.w; i+=15) { ctx.beginPath(); ctx.arc(o.x+i+5, o.top, 6, 0, 7); ctx.fill(); }
+            
+            if (player.x < o.x + o.w && player.x + 30 > o.x && (player.y < o.top || player.y + 30 > o.top + o.gap)) showMenu();
+        });
+
+        coinObjects.forEach(c => {
+            c.x -= gameSpeed;
+            if (!c.collected) {
+                ctx.fillStyle = "#FFD700";
+                ctx.beginPath(); ctx.arc(c.x, c.y, 15, 0, 7); ctx.fill();
+                ctx.fillStyle = "#000"; ctx.font = "bold 14px Arial"; ctx.fillText("A", c.x, c.y + 5);
+                if (Math.hypot(player.x - c.x, player.y - c.y) < 35) {
+                    c.collected = true; coins++; updateUI();
+                    localStorage.setItem("anviCoins", coins);
+                }
+            }
+        });
+
+        player.velocity += player.gravity;
+        player.y += player.velocity;
+        if (player.y > canvas.height || player.y < 0) showMenu();
+        frame++;
+    }
+    requestAnimationFrame(draw);
+}
+
+window.onkeydown = (e) => { if(e.code === "Space") player.velocity = player.lift; };
+canvas.onmousedown = () => player.velocity = player.lift;
+draw();
+</script>
+</body>
+</html>
